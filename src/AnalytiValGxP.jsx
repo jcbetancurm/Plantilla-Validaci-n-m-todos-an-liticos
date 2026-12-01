@@ -675,78 +675,44 @@ const SvgRecoveryChart = ({ levels = [], minAccept = 98, maxAccept = 102 }) => {
   );
 };
 
-const SvgYoudenParetoChart = ({ effects = [], criticalLimit = 1 }) => {
-  if (!effects || effects.length === 0) return null;
-  const width = 560;
-  const height = 240;
-  const pad = { top: 18, right: 24, bottom: 28, left: 132 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-
-  const maxVal = Math.max(criticalLimit * 1.25, ...effects.map((e) => e.absEffect), 0.1);
-  const toX = (v) => pad.left + (v / maxVal) * plotW;
-  const rowH = plotH / effects.length;
-  const critX = toX(criticalLimit);
-
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-60 select-none overflow-visible">
-      <line x1={pad.left} y1={pad.top} x2={pad.left} y2={height - pad.bottom} stroke="#94a3b8" />
-      <line x1={pad.left} y1={height - pad.bottom} x2={width - pad.right} y2={height - pad.bottom} stroke="#94a3b8" />
-
-      {/* Línea crítica s * sqrt(2) */}
-      <line x1={critX} y1={pad.top - 4} x2={critX} y2={height - pad.bottom} stroke="#dc2626" strokeWidth="1.8" strokeDasharray="4 3" />
-      <text x={critX + 4} y={pad.top + 6} fontSize="10" fontWeight="bold" fill="#dc2626" fontFamily="monospace">
-        Crítico ({criticalLimit.toFixed(3)})
-      </text>
-
-      {effects.map((ef, idx) => {
-        const yPos = pad.top + rowH * idx + rowH * 0.2;
-        const barH = Math.max(8, rowH * 0.6);
-        const wBar = Math.max(2, toX(ef.absEffect) - pad.left);
-
-        return (
-          <g key={ef.code || idx}>
-            <text x={pad.left - 8} y={yPos + barH * 0.72} textAnchor="end" fontSize="10.5" fill="#1e293b">
-              {ef.name}
-            </text>
-            <rect
-              x={pad.left}
-              y={yPos}
-              width={wBar}
-              height={barH}
-              rx="3"
-              fill={ef.isCritical ? '#dc2626' : '#0284c7'}
-            />
-            <text x={pad.left + wBar + 5} y={yPos + barH * 0.72} fontSize="10" fontFamily="monospace" fontWeight="bold" fill="#0f172a">
-              {ef.absEffect.toFixed(3)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-};
-
 // ============================================================================
-// COMPONENTE PRINCIPAL: App
+// COMPONENTE PRINCIPAL EXPORTADO POR DEFECTO
 // ============================================================================
 export default function App() {
-  // --- Estado de Autenticación y Perfil GxP ---
+  // --- Estado de Autenticación y Perfil del Analista GxP ---
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [analystProfile, setAnalystProfile] = useState(null);
   const [profileForm, setProfileForm] = useState({
     fullName: '',
-    analystCode: 'ANL-2026-01',
+    analystCode: '',
     role: 'Analista de Validaciones QC',
-    department: 'Laboratorio Fisicoquímico / Cromatografía',
+    department: 'Control de Calidad y Validación Analítica',
     instrument: 'HPLC-DAD / UHPLC'
   });
-  // --- Navegación, Técnica Instrumental y Marco Normativo ---
+
+  // --- Estado de Navegación, Técnica Instrumental y Marco Normativo ---
   const [activeTab, setActiveTab] = useState('specificity');
   const [technique, setTechnique] = useState('HPLC'); // 'HPLC' | 'GC' | 'ICP_OES' | 'AAS'
   const [frameworkKey, setFrameworkKey] = useState('USP_1225');
   const currentFramework = FRAMEWORKS[frameworkKey];
+
+  // --- Soporte Multi-Analito Simultáneo (Máximo 10 analitos) ---
+  const [analytes, setAnalytes] = useState([
+    { id: 1, name: 'Analito 1 (API Principal)', conc: 50.0, unit: 'µg/mL', slope: 25010, recovery: 100.1, rsd: 0.45, r2: 0.9996 },
+    { id: 2, name: 'Analito 2 (Impureza / Co-analito)', conc: 25.0, unit: 'µg/mL', slope: 18450, recovery: 99.4, rsd: 0.82, r2: 0.9992 }
+  ]);
+  const [activeAnalyteId, setActiveAnalyteId] = useState(1);
+
+  // --- Modo Alternativo de Degradación Forzada en Selectividad ---
+  const [selectivityMode, setSelectivityMode] = useState('standard'); // 'standard' | 'forced_degradation'
+  const [forcedDegradation, setForcedDegradation] = useState([
+    { id: 'acid', stress: 'Estrés Ácido (HCl)', condition: '0.1 M HCl, 60 °C, 2 h', assayAfter: 88.4, minRsDegradants: 2.35, purityPass: true },
+    { id: 'base', stress: 'Estrés Básico (NaOH)', condition: '0.1 M NaOH, 60 °C, 2 h', assayAfter: 86.1, minRsDegradants: 2.18, purityPass: true },
+    { id: 'oxidative', stress: 'Agente Oxidativo (H₂O₂)', condition: '3% H₂O₂, Temp. Amb., 4 h', assayAfter: 90.2, minRsDegradants: 2.64, purityPass: true },
+    { id: 'thermal', stress: 'Proceso Térmico', condition: 'Horno seco 80 °C, 24 h', assayAfter: 94.8, minRsDegradants: 3.10, purityPass: true },
+    { id: 'photolytic', stress: 'Proceso Fotolítico (ICH Q1B)', condition: 'Luz UV/Visible 1.2M lux·h', assayAfter: 92.5, minRsDegradants: 2.48, purityPass: true }
+  ]);
 
   // --- Estado de Datos Crudos de Validación ---
   const [methodInfo, setMethodInfo] = useState(DEFAULT_METHOD_INFO);
@@ -789,6 +755,44 @@ export default function App() {
     notify('Plantilla copiada al portapapeles.');
     setTimeout(() => setCopiedSnippet(null), 2500);
   };
+
+  // Gestión de hasta 10 analitos simultáneos
+  const handleAddAnalyte = () => {
+    if (analytes.length >= 10) {
+      notify('Se ha alcanzado el límite máximo de 10 analitos simultáneos.', 'error');
+      return;
+    }
+    const nextNum = analytes.length + 1;
+    const newId = Date.now();
+    const newItem = {
+      id: newId,
+      name: `Analito ${nextNum}`,
+      conc: methodInfo.nominalConc,
+      unit: methodInfo.unit,
+      slope: sensitivityData.calibrationSlope || 25000,
+      recovery: 99.8,
+      rsd: 0.65,
+      r2: 0.9994
+    };
+    setAnalytes([...analytes, newItem]);
+    setActiveAnalyteId(newId);
+    recordAuditEvent('MULTI-ANALITO', `Agregado "${newItem.name}" (${analytes.length + 1}/10 analitos).`);
+    notify(`Analito ${nextNum} añadido (${analytes.length + 1}/10).`);
+  };
+
+  const handleRemoveAnalyte = (id) => {
+    if (analytes.length <= 1) {
+      notify('Debe mantenerse al menos 1 analito activo.', 'error');
+      return;
+    }
+    const filtered = analytes.filter((a) => a.id !== id);
+    setAnalytes(filtered);
+    if (activeAnalyteId === id) {
+      setActiveAnalyteId(filtered[0].id);
+    }
+  };
+
+  const activeAnalyte = analytes.find((a) => a.id === activeAnalyteId) || analytes[0];
 
   // Aplicar preset instrumental (HPLC, GC, ICP-OES, AAS)
   const handleSelectTechnique = (techKey) => {
@@ -1042,21 +1046,28 @@ export default function App() {
   const handleLoadDemoData = async () => {
     setMethodInfo(DEFAULT_METHOD_INFO);
     setSpecificityData(DEFAULT_SPECIFICITY);
+    setForcedDegradation([
+      { id: 'acid', stress: 'Estrés Ácido (HCl)', condition: '0.1 M HCl, 60 °C, 2 h', assayAfter: 88.4, minRsDegradants: 2.35, purityPass: true },
+      { id: 'base', stress: 'Estrés Básico (NaOH)', condition: '0.1 M NaOH, 60 °C, 2 h', assayAfter: 86.1, minRsDegradants: 2.18, purityPass: true },
+      { id: 'oxidative', stress: 'Agente Oxidativo (H₂O₂)', condition: '3% H₂O₂, Temp. Amb., 4 h', assayAfter: 90.2, minRsDegradants: 2.64, purityPass: true },
+      { id: 'thermal', stress: 'Proceso Térmico', condition: 'Horno seco 80 °C, 24 h', assayAfter: 94.8, minRsDegradants: 3.10, purityPass: true },
+      { id: 'photolytic', stress: 'Proceso Fotolítico (ICH Q1B)', condition: 'Luz UV/Visible 1.2M lux·h', assayAfter: 92.5, minRsDegradants: 2.48, purityPass: true }
+    ]);
     setLinearitySystem(DEFAULT_LINEARITY_SYSTEM);
     setLinearityMethod(DEFAULT_LINEARITY_METHOD);
     setPrecisionData(DEFAULT_PRECISION);
     setAccuracyData(DEFAULT_ACCURACY);
     setSensitivityData(DEFAULT_SENSITIVITY);
     setRobustnessData(DEFAULT_ROBUSTNESS);
-    await recordAuditEvent('PRECARGA DE DATOS DEMO', 'Se cargó el dataset de referencia HPLC Atorvastatina.');
-    notify('Datos crudos de referencia precargados con éxito.');
+    await recordAuditEvent('RESTAURACIÓN DEMO', 'Se restauraron los datos crudos de ejemplo.');
+    notify('Datos de ejemplo restaurados.');
   };
 
   // ==========================================================================
-  // CÁLCULOS ESTADÍSTICOS EN TIEMPO REAL PARA CADA PARÁMETRO
+  // MOTORES ESTADÍSTICOS POR PARÁMETRO
   // ==========================================================================
 
-  // 1. ESPECIFICIDAD Y SELECTIVIDAD
+  // 1. ESPECIFICIDAD Y SELECTIVIDAD (INCLUYENDO DEGRADACIÓN FORZADA)
   const specificityCalc = useMemo(() => {
     const s = specificityData;
     const blankInterfLOQ = s.loqSignal > 0 ? (s.blankSignal / s.loqSignal) * 100 : 0;
@@ -1069,7 +1080,20 @@ export default function App() {
     const interferencePass = blankInterfLOQ <= currentFramework.maxInterferenceLOQ && placeboInterfLOQ <= currentFramework.maxInterferenceLOQ;
     const matrixPass = matrixSlopeDiff <= (frameworkKey === 'EURACHEM' ? 3.0 : 5.0);
 
-    const overallPass = interferencePass && peakPure && resolutionPass && matrixPass;
+    const stressEvaluations = forcedDegradation.map((st) => {
+      const degPct = Math.max(0, 100 - Number(st.assayAfter || 0));
+      const inTargetWindow = degPct >= 5 && degPct <= 20;
+      const rsOk = Number(st.minRsDegradants || 0) >= currentFramework.minResolution;
+      const pass = Boolean(st.purityPass) && rsOk;
+      return { ...st, degPct, inTargetWindow, rsOk, pass };
+    });
+    const forcedDegradationPass = stressEvaluations.every((item) => item.pass);
+
+    const overallPass =
+      selectivityMode === 'forced_degradation'
+        ? forcedDegradationPass
+        : interferencePass && peakPure && resolutionPass && matrixPass;
+
     return {
       blankInterfLOQ,
       placeboInterfLOQ,
@@ -1080,9 +1104,11 @@ export default function App() {
       resolutionPass,
       interferencePass,
       matrixPass,
+      stressEvaluations,
+      forcedDegradationPass,
       overallPass
     };
-  }, [specificityData, currentFramework, frameworkKey]);
+  }, [specificityData, currentFramework, frameworkKey, selectivityMode, forcedDegradation]);
 
   // 2. LINEALIDAD (FUNCIÓN REUTILIZABLE PARA SISTEMA Y MÉTODO)
   const computeLinearityStats = (rows, minR2Target, maxCochranTarget = true) => {
@@ -1765,90 +1791,93 @@ export default function App() {
   // PANTALLA PRINCIPAL DE EVALUACIÓN DE VALIDACIÓN ANALÍTICA
   // ==========================================================================
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-amber-50/40 text-slate-950 flex flex-col">
       {/* Notificación flotante Toast */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-xl border text-sm font-semibold flex items-center gap-2.5 print:hidden ${
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-2xl border-2 text-sm font-bold flex items-center gap-2.5 print:hidden ${
             toast.type === 'error'
-              ? 'bg-rose-950 text-rose-100 border-rose-700'
-              : 'bg-slate-900 text-teal-300 border-teal-600'
+              ? 'bg-slate-950 text-amber-300 border-amber-400'
+              : 'bg-slate-950 text-amber-300 border-blue-500'
           }`}
         >
-          {toast.type === 'error' ? <AlertTriangle className="w-4 h-4 text-rose-400" /> : <CheckCircle2 className="w-4 h-4 text-teal-400" />}
+          {toast.type === 'error' ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <CheckCircle2 className="w-4 h-4 text-blue-400" />}
           {toast.msg}
         </div>
       )}
 
-      {/* BARRA SUPERIOR GxP: ANALISTA + MARCO NORMATIVO + CLOUD */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
+      {/* BARRA SUPERIOR NEGRO + AZUL + AMARILLO */}
+      <header className="bg-slate-950 text-white border-b-4 border-amber-400 sticky top-0 z-30 print:hidden">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
           {/* Marca, Repo GitHub y Analista */}
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-sky-600 text-white shadow-sm">
+            <div className="p-2.5 rounded-xl bg-blue-600 text-amber-300 shadow-lg border border-amber-400/50">
               <FlaskConical className="w-6 h-6" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-extrabold text-lg tracking-tight">AnalytiVal GxP</span>
-                <span className="text-[11px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono border border-sky-500/30">
+                <span className="font-extrabold text-lg tracking-tight text-amber-300">AnalytiVal GxP</span>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-blue-900 text-amber-200 font-mono border border-blue-500">
                   {analystProfile.analystCode}
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-mono font-extrabold">
+                  Analitos: {analytes.length}/10
                 </span>
                 <a
                   href={GITHUB_REPO_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono border border-slate-700 transition"
+                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-slate-900 hover:bg-blue-950 text-blue-300 font-mono border border-blue-700 transition"
                   title="Abrir repositorio en GitHub"
                 >
-                  <GitBranch className="w-3 h-3 text-sky-400" />
+                  <GitBranch className="w-3 h-3 text-amber-400" />
                   {GITHUB_REPO_SLUG}
                 </a>
               </div>
               <p className="text-xs text-slate-300">
-                {analystProfile.fullName} • <span className="text-slate-400">{analystProfile.role} ({INSTRUMENT_PRESETS[technique]?.shortLabel || analystProfile.instrument})</span>
+                {analystProfile.fullName} • <span className="text-amber-300 font-semibold">{analystProfile.role} ({INSTRUMENT_PRESETS[technique]?.shortLabel || analystProfile.instrument})</span>
               </p>
             </div>
           </div>
 
           {/* Controles Globales: Técnica, Normativa y Persistencia */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
-              <Cpu className="w-3.5 h-3.5 text-sky-400 mr-1.5 shrink-0" />
+            <div className="flex items-center bg-slate-900 border border-blue-600 rounded-xl px-2.5 py-1.5">
+              <Cpu className="w-3.5 h-3.5 text-amber-400 mr-1.5 shrink-0" />
               <select
                 value={technique}
                 onChange={(e) => handleSelectTechnique(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-100 outline-none cursor-pointer"
+                className="bg-transparent text-xs font-bold text-white outline-none cursor-pointer"
                 title="Seleccionar técnica instrumental"
               >
-                <option value="HPLC" className="bg-slate-900">HPLC / UHPLC</option>
-                <option value="GC" className="bg-slate-900">GC / GC-FID</option>
-                <option value="ICP_OES" className="bg-slate-900">ICP-OES</option>
-                <option value="AAS" className="bg-slate-900">AAS</option>
+                <option value="HPLC" className="bg-slate-950">HPLC / UHPLC</option>
+                <option value="GC" className="bg-slate-950">GC / GC-FID</option>
+                <option value="ICP_OES" className="bg-slate-950">ICP-OES</option>
+                <option value="AAS" className="bg-slate-950">AAS</option>
               </select>
             </div>
 
-            <div className="flex items-center bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-sky-400 mr-1.5 shrink-0" />
+            <div className="flex items-center bg-slate-900 border border-amber-400/70 rounded-xl px-2.5 py-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-amber-400 mr-1.5 shrink-0" />
               <select
                 value={frameworkKey}
                 onChange={(e) => {
                   setFrameworkKey(e.target.value);
                   recordAuditEvent('CAMBIO DE MARCO NORMATIVO', `Marco ajustado a ${FRAMEWORKS[e.target.value].code}`);
                 }}
-                className="bg-transparent text-xs font-bold text-sky-300 outline-none cursor-pointer"
+                className="bg-transparent text-xs font-bold text-amber-300 outline-none cursor-pointer"
               >
-                <option value="USP_1225" className="bg-slate-900 text-white">USP &lt;1225&gt; Validación</option>
-                <option value="USP_1226" className="bg-slate-900 text-white">USP &lt;1226&gt; Verificación</option>
-                <option value="ICH_Q2R2" className="bg-slate-900 text-white">ICH Q2(R2)</option>
-                <option value="EURACHEM" className="bg-slate-900 text-white">Guía Eurachem</option>
+                <option value="USP_1225" className="bg-slate-950 text-white">USP &lt;1225&gt; Validación</option>
+                <option value="USP_1226" className="bg-slate-950 text-white">USP &lt;1226&gt; Verificación</option>
+                <option value="ICH_Q2R2" className="bg-slate-950 text-white">ICH Q2(R2)</option>
+                <option value="EURACHEM" className="bg-slate-950 text-white">Guía Eurachem</option>
               </select>
             </div>
 
             <button
               onClick={handleLoadDemoData}
               title="Restaurar datos crudos de ejemplo"
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden md:inline">Precargar Demo</span>
@@ -1857,7 +1886,7 @@ export default function App() {
             <button
               onClick={handleSaveStudy}
               disabled={isSaving}
-              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-amber-200 border border-amber-400/50 text-xs font-bold flex items-center gap-1.5 shadow transition cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               Guardar Estudio
@@ -1865,24 +1894,24 @@ export default function App() {
 
             <button
               onClick={() => setModalType('studies')}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-teal-400" />
+              <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
               <span>Estudios ({savedStudies.length})</span>
             </button>
 
             <button
               onClick={() => setModalType('audit')}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <History className="w-3.5 h-3.5 text-purple-400" />
+              <History className="w-3.5 h-3.5 text-blue-400" />
               <span className="hidden sm:inline">Audit Trail</span>
             </button>
 
             <button
               onClick={() => setAnalystProfile(null)}
               title="Cambiar de Analista"
-              className="p-2 rounded-xl bg-slate-800 hover:bg-rose-900/60 border border-slate-700 text-slate-300 hover:text-rose-200 transition cursor-pointer"
+              className="p-2 rounded-xl bg-slate-900 hover:bg-amber-500 hover:text-slate-950 border border-slate-700 text-slate-300 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -1890,58 +1919,126 @@ export default function App() {
         </div>
       </header>
 
-      {/* CINTA DE IDENTIFICACIÓN DEL MÉTODO Y MARCO NORMATIVO ACTIVO */}
-      <div className="bg-white border-b border-slate-200 print:hidden">
+      {/* CINTA DE IDENTIFICACIÓN DEL MÉTODO Y GESTOR DE HASTA 10 ANALITOS */}
+      <div className="bg-white border-b-2 border-blue-600 print:hidden">
         <div className="max-w-7xl mx-auto px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-          <div className="md:col-span-5">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="md:col-span-4">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-blue-700">
               Título del Estudio / Procedimiento Analítico
             </label>
             <input
               type="text"
               value={methodInfo.studyName}
               onChange={(e) => setMethodInfo({ ...methodInfo, studyName: e.target.value })}
-              className="w-full text-sm font-bold text-slate-800 border-b border-transparent hover:border-slate-300 focus:border-teal-600 outline-none py-0.5"
+              className="w-full text-sm font-bold text-slate-950 border-b border-slate-200 focus:border-blue-600 outline-none py-0.5"
             />
           </div>
-          <div className="md:col-span-2">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Analito</label>
-            <input
-              type="text"
-              value={methodInfo.analyte}
-              onChange={(e) => setMethodInfo({ ...methodInfo, analyte: e.target.value })}
-              className="w-full text-xs font-semibold text-slate-700 border-b border-transparent hover:border-slate-300 focus:border-teal-600 outline-none py-0.5"
-            />
+          <div className="md:col-span-3">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-blue-700">
+              Analito Activo ({analytes.length}/10)
+            </label>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <select
+                value={activeAnalyte.id}
+                onChange={(e) => {
+                  const selId = Number(e.target.value);
+                  setActiveAnalyteId(selId);
+                  const found = analytes.find((a) => a.id === selId);
+                  if (found) {
+                    setMethodInfo((prev) => ({ ...prev, analyte: found.name, nominalConc: found.conc, unit: found.unit }));
+                  }
+                }}
+                className="flex-1 text-xs font-bold text-slate-950 bg-amber-100 border border-amber-400 rounded-lg px-2 py-1 outline-none"
+              >
+                {analytes.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.conc} {a.unit})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleAddAnalyte}
+                disabled={analytes.length >= 10}
+                title="Agregar analito (máximo 10)"
+                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-amber-200 text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                +Analito
+              </button>
+            </div>
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Conc. Nominal (100%)</label>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-blue-700">Conc. Nominal (100%)</label>
             <div className="flex items-center gap-1">
               <input
                 type="number"
                 step="0.1"
                 value={methodInfo.nominalConc}
-                onChange={(e) => setMethodInfo({ ...methodInfo, nominalConc: Number(e.target.value) || 1 })}
-                className="w-20 text-xs font-mono font-bold text-slate-800 border-b border-slate-200 focus:border-teal-600 outline-none py-0.5"
+                onChange={(e) => {
+                  const val = Number(e.target.value) || 1;
+                  setMethodInfo({ ...methodInfo, nominalConc: val });
+                  setAnalytes(analytes.map((a) => (a.id === activeAnalyte.id ? { ...a, conc: val } : a)));
+                }}
+                className="w-20 text-xs font-mono font-bold text-slate-900 border-b border-slate-300 focus:border-blue-600 outline-none py-0.5"
               />
               <input
                 type="text"
                 value={methodInfo.unit}
                 onChange={(e) => setMethodInfo({ ...methodInfo, unit: e.target.value })}
-                className="w-16 text-xs font-mono text-slate-500 border-b border-transparent hover:border-slate-300 outline-none py-0.5"
+                className="w-16 text-xs font-mono text-slate-600 border-b border-transparent hover:border-slate-300 outline-none py-0.5"
               />
             </div>
           </div>
-          <div className="md:col-span-3 bg-teal-50/80 border border-teal-200 rounded-xl px-3 py-1.5">
-            <div className="text-[11px] font-bold text-teal-900">{currentFramework.title}</div>
-            <div className="text-[10px] text-teal-700 truncate">{currentFramework.description}</div>
+          <div className="md:col-span-3 bg-amber-100 border-2 border-amber-400 rounded-xl px-3 py-1.5">
+            <div className="text-[11px] font-extrabold text-slate-950">{currentFramework.title}</div>
+            <div className="text-[10px] text-slate-800 truncate">{currentFramework.description}</div>
           </div>
+        </div>
+
+        {/* Barra de Chips de Analitos (Hasta 10 simultáneos) */}
+        <div className="max-w-7xl mx-auto px-4 pb-2.5 flex flex-wrap items-center gap-1.5">
+          {analytes.map((a, idx) => {
+            const isSel = a.id === activeAnalyte.id;
+            return (
+              <div
+                key={a.id}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                  isSel
+                    ? 'bg-slate-950 text-amber-300 border-amber-400 shadow-sm'
+                    : 'bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAnalyteId(a.id);
+                    setMethodInfo((prev) => ({ ...prev, analyte: a.name, nominalConc: a.conc, unit: a.unit }));
+                  }}
+                  className="cursor-pointer"
+                >
+                  #{idx + 1} {a.name}
+                </button>
+                {analytes.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAnalyte(a.id)}
+                    title="Quitar analito"
+                    className="text-rose-500 hover:text-rose-700 font-extrabold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* CUERPO PRINCIPAL: MENÚ LATERAL + PANEL DE TRABAJO */}
-      <div className="max-w-7xl w-full mx-auto px-4 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Navegación Lateral */}
-        <aside className="lg:col-span-3 space-y-1.5 print:hidden">
+      {/* CUERPO PRINCIPAL: MENÚ VERTICAL IZQUIERDO + PANEL DE TRABAJO */}
+      <div className="max-w-7xl w-full mx-auto px-4 py-6 flex-1 flex flex-col lg:flex-row gap-6 items-start">
+        {/* Navegación Vertical Estricta */}
+        <aside className="w-full lg:w-72 shrink-0 flex flex-col space-y-1.5 print:hidden">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -1949,22 +2046,22 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-left text-xs font-bold transition cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left text-xs font-bold transition cursor-pointer ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-md'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/80'
+                    ? 'bg-slate-950 text-amber-300 border-l-4 border-amber-400 shadow-md'
+                    : 'bg-white hover:bg-blue-50 text-slate-900 border border-blue-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5 truncate">
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-400' : 'text-slate-500'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-amber-400' : 'text-blue-600'}`} />
                   <span className="truncate">{item.label}</span>
                 </div>
                 {item.pass !== null && (
                   <span
                     className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                      item.pass ? 'bg-emerald-500' : 'bg-rose-500'
+                      item.pass ? 'bg-blue-500 ring-2 ring-amber-300' : 'bg-amber-400 ring-2 ring-slate-900'
                     }`}
-                    title={item.pass ? 'Cumple criterios' : 'No cumple criterios'}
+                    title={item.pass ? 'Cumple criterios' : 'Revisar criterio'}
                   />
                 )}
               </button>
@@ -1972,110 +2069,224 @@ export default function App() {
           })}
 
           {/* Tarjeta rápida de criterios activos */}
-          <div className="mt-4 bg-slate-900 text-slate-200 rounded-2xl p-4 space-y-2 border border-slate-800">
-            <div className="text-xs font-bold text-teal-400 uppercase tracking-wider">
+          <div className="mt-4 bg-slate-950 text-slate-200 rounded-2xl p-4 space-y-2 border-2 border-blue-600">
+            <div className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
               Límites Activos ({currentFramework.code})
             </div>
             <div className="text-xs flex justify-between">
               <span className="text-slate-400">Linealidad R² mín:</span>
-              <span className="font-mono font-bold">≥ {currentFramework.minR2}</span>
+              <span className="font-mono font-bold text-amber-300">≥ {currentFramework.minR2}</span>
             </div>
             <div className="text-xs flex justify-between">
               <span className="text-slate-400">%RSD Sistema máx:</span>
-              <span className="font-mono font-bold">≤ {currentFramework.maxRSDSystem.toFixed(1)}%</span>
+              <span className="font-mono font-bold text-blue-300">≤ {currentFramework.maxRSDSystem.toFixed(1)}%</span>
             </div>
             <div className="text-xs flex justify-between">
               <span className="text-slate-400">%RSD Método máx:</span>
-              <span className="font-mono font-bold">≤ {currentFramework.maxRSDMethod.toFixed(1)}%</span>
+              <span className="font-mono font-bold text-blue-300">≤ {currentFramework.maxRSDMethod.toFixed(1)}%</span>
             </div>
             <div className="text-xs flex justify-between">
               <span className="text-slate-400">Recuperación Exactitud:</span>
-              <span className="font-mono font-bold">{currentFramework.recoveryMin}–{currentFramework.recoveryMax}%</span>
+              <span className="font-mono font-bold text-amber-300">{currentFramework.recoveryMin}–{currentFramework.recoveryMax}%</span>
             </div>
             <div className="text-xs flex justify-between">
               <span className="text-slate-400">Resolución Crítica Rs:</span>
-              <span className="font-mono font-bold">≥ {currentFramework.minResolution.toFixed(1)}</span>
+              <span className="font-mono font-bold text-blue-300">≥ {currentFramework.minResolution.toFixed(1)}</span>
             </div>
           </div>
         </aside>
 
         {/* ÁREA PRINCIPAL DE EVALUACIÓN */}
-        <main className="lg:col-span-9 space-y-6">
+        <main className="flex-1 w-full space-y-6">
           {/* ================================================================
-              MÓDULO 1: ESPECIFICIDAD Y SELECTIVIDAD
+              MÓDULO 1: ESPECIFICIDAD Y SELECTIVIDAD (+ DEGRADACIÓN FORZADA)
               ================================================================ */}
           {activeTab === 'specificity' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div className="bg-white rounded-2xl border-2 border-blue-600/30 p-6 shadow-sm space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">
-                    1. Especificidad y Selectividad ({INSTRUMENT_PRESETS[technique]?.shortLabel})
+                  <h2 className="text-lg font-extrabold text-slate-950">
+                    1. Especificidad y Selectividad ({INSTRUMENT_PRESETS[technique]?.shortLabel}) — {activeAnalyte.name}
                   </h2>
-                  <p className="text-xs text-slate-500">
-                    Evaluación de interferencia de blanco y matriz frente a LOQ, pureza espectral/cromatográfica, resolución crítica (R<sub>s</sub>) y comparación de pendientes solvente vs. matriz.
+                  <p className="text-xs text-slate-600">
+                    Evaluación de interferencia frente a LOQ, resolución crítica (R<sub>s</sub>) y pendientes solvente vs. matriz, o bien mediante procesos de degradación forzada.
                   </p>
                 </div>
                 <ComplianceBadge pass={specificityCalc.overallPass} />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {[
-                  { key: 'blankSignal', label: 'Señal Blanco Reactivos', step: 'any' },
-                  { key: 'placeboSignal', label: 'Señal Matriz / Placebo', step: 'any' },
-                  { key: 'loqSignal', label: 'Señal Nivel LOQ', step: 'any' },
-                  { key: 'standardSignal', label: 'Señal Estándar Nominal (100%)', step: 'any' },
-                  { key: 'spikedSignal', label: 'Señal Muestra Adicionada', step: 'any' },
-                  { key: 'criticalResolution', label: 'Resolución Crítica (Rs)', step: '0.01' },
-                  { key: 'slopeStandard', label: 'Pendiente en Solvente', step: 'any' },
-                  { key: 'slopeMatrix', label: 'Pendiente en Matriz', step: 'any' },
-                  { key: 'degradedPurityAngle', label: 'Ángulo / Índice Pureza', step: '0.01' }
-                ].map((field) => (
-                  <div key={field.key} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">{field.label}</label>
-                    <input
-                      type="number"
-                      step={field.step}
-                      value={specificityData[field.key]}
-                      onChange={(e) =>
-                        setSpecificityData({ ...specificityData, [field.key]: Number(e.target.value) || 0 })
-                      }
-                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold"
-                    />
-                  </div>
-                ))}
+              {/* Selector de Modo Estándar vs Degradación Forzada */}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectivityMode('standard')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    selectivityMode === 'standard'
+                      ? 'bg-slate-950 text-amber-300 border-amber-400'
+                      : 'bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100'
+                  }`}
+                >
+                  Evaluación Estándar (Blanco, Placebo, Rs y Efecto Matriz)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectivityMode('forced_degradation')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    selectivityMode === 'forced_degradation'
+                      ? 'bg-blue-600 text-amber-200 border-slate-950'
+                      : 'bg-amber-100 text-slate-950 border-amber-400 hover:bg-amber-200'
+                  }`}
+                >
+                  Opción Alternativa: Degradación Forzada (Ácido, Base, Oxidativo, Térmico, Fotolítico)
+                </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs text-slate-500">Interf. Placebo vs LOQ</div>
-                  <div className="text-xl font-mono font-extrabold text-slate-900 mt-1">
-                    {specificityCalc.placeboInterfLOQ.toFixed(2)}%
+              {selectivityMode === 'standard' ? (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[
+                      { key: 'blankSignal', label: 'Señal Blanco Reactivos', step: 'any' },
+                      { key: 'placeboSignal', label: 'Señal Matriz / Placebo', step: 'any' },
+                      { key: 'loqSignal', label: 'Señal Nivel LOQ', step: 'any' },
+                      { key: 'standardSignal', label: 'Señal Estándar Nominal (100%)', step: 'any' },
+                      { key: 'spikedSignal', label: 'Señal Muestra Adicionada', step: 'any' },
+                      { key: 'criticalResolution', label: 'Resolución Crítica (Rs)', step: '0.01' },
+                      { key: 'slopeStandard', label: 'Pendiente en Solvente', step: 'any' },
+                      { key: 'slopeMatrix', label: 'Pendiente en Matriz', step: 'any' },
+                      { key: 'degradedPurityAngle', label: 'Ángulo / Índice Pureza', step: '0.01' }
+                    ].map((field) => (
+                      <div key={field.key} className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-300">
+                        <label className="block text-xs font-bold text-slate-900 mb-1">{field.label}</label>
+                        <input
+                          type="number"
+                          step={field.step}
+                          value={specificityData[field.key]}
+                          onChange={(e) =>
+                            setSpecificityData({ ...specificityData, [field.key]: Number(e.target.value) || 0 })
+                          }
+                          className="w-full px-3 py-1.5 rounded-lg border border-blue-300 bg-white font-mono text-xs font-bold"
+                        />
+                      </div>
+                    ))}
                   </div>
-                  <div className="text-[11px] text-slate-500">Límite: ≤ {currentFramework.maxInterferenceLOQ}%</div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-xl bg-slate-950 text-white border border-blue-600">
+                      <div className="text-xs text-slate-300">Interf. Placebo vs LOQ</div>
+                      <div className="text-xl font-mono font-extrabold text-amber-300 mt-1">
+                        {specificityCalc.placeboInterfLOQ.toFixed(2)}%
+                      </div>
+                      <div className="text-[11px] text-blue-300">Límite: ≤ {currentFramework.maxInterferenceLOQ}%</div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-950 text-white border border-blue-600">
+                      <div className="text-xs text-slate-300">Resolución Crítica (Rs)</div>
+                      <div className="text-xl font-mono font-extrabold text-blue-400 mt-1">
+                        {Number(specificityData.criticalResolution).toFixed(2)}
+                      </div>
+                      <div className="text-[11px] text-amber-300">Mínimo: ≥ {currentFramework.minResolution.toFixed(1)}</div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-950 text-white border border-blue-600">
+                      <div className="text-xs text-slate-300">Efecto Matriz (Δ Pendiente)</div>
+                      <div className="text-xl font-mono font-extrabold text-amber-300 mt-1">
+                        {specificityCalc.matrixSlopeDiff.toFixed(2)}%
+                      </div>
+                      <div className="text-[11px] text-blue-300">
+                        Límite: ≤ {frameworkKey === 'EURACHEM' ? '3.0%' : '5.0%'}
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-slate-950 text-white border border-blue-600">
+                      <div className="text-xs text-slate-300">Pureza del Pico / Señal</div>
+                      <div className="text-base font-extrabold mt-1.5">
+                        <ComplianceBadge pass={specificityCalc.peakPure} labelPass="PURO" labelFail="COELUCIÓN" />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-amber-100 border border-amber-400 text-xs text-slate-950">
+                    <strong>Degradación Forzada (ICH Q1A / Q2(R2)):</strong> ingrese el % de analito remanente tras cada estrés (Ácido, Base, Oxidativo, Térmico y Fotolítico) y la resolución mínima (R<sub>s</sub>) entre el analito y los productos de degradación.
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border-2 border-blue-600/40">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-slate-950 text-amber-300 uppercase font-bold">
+                        <tr>
+                          <th className="px-3 py-2.5">Vía de Estrés</th>
+                          <th className="px-3 py-2.5">Condición Aplicada</th>
+                          <th className="px-3 py-2.5">% Remanente</th>
+                          <th className="px-3 py-2.5">% Degradación</th>
+                          <th className="px-3 py-2.5">R<sub>s</sub> Mín. Degradantes</th>
+                          <th className="px-3 py-2.5 text-center">Pureza Pico</th>
+                          <th className="px-3 py-2.5 text-center">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 bg-white">
+                        {specificityCalc.stressEvaluations.map((st, idx) => (
+                          <tr key={st.id} className="hover:bg-amber-50/60">
+                            <td className="px-3 py-2.5 font-extrabold text-slate-950">{st.stress}</td>
+                            <td className="px-3 py-2.5">
+                              <input
+                                type="text"
+                                value={st.condition}
+                                onChange={(e) => {
+                                  const next = [...forcedDegradation];
+                                  next[idx] = { ...next[idx], condition: e.target.value };
+                                  setForcedDegradation(next);
+                                }}
+                                className="w-44 px-2 py-1 rounded border border-slate-300 text-xs"
+                              />
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <input
+                                type="number"
+                                step="0.1"
+                                value={st.assayAfter}
+                                onChange={(e) => {
+                                  const next = [...forcedDegradation];
+                                  next[idx] = { ...next[idx], assayAfter: Number(e.target.value) };
+                                  setForcedDegradation(next);
+                                }}
+                                className="w-20 px-2 py-1 rounded border border-blue-300 font-mono font-bold"
+                              />
+                            </td>
+                            <td className="px-3 py-2.5 font-mono font-bold text-blue-700">
+                              {st.degPct.toFixed(1)}%
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <input
+                                type="number"
+                                step="0.05"
+                                value={st.minRsDegradants}
+                                onChange={(e) => {
+                                  const next = [...forcedDegradation];
+                                  next[idx] = { ...next[idx], minRsDegradants: Number(e.target.value) };
+                                  setForcedDegradation(next);
+                                }}
+                                className="w-20 px-2 py-1 rounded border border-blue-300 font-mono font-bold"
+                              />
+                            </td>
+                            <td className="px-3 py-2.5 text-center">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(st.purityPass)}
+                                onChange={(e) => {
+                                  const next = [...forcedDegradation];
+                                  next[idx] = { ...next[idx], purityPass: e.target.checked };
+                                  setForcedDegradation(next);
+                                }}
+                                className="w-4 h-4 accent-blue-600 cursor-pointer"
+                              />
+                            </td>
+                            <td className="px-3 py-2.5 text-center">
+                              <ComplianceBadge pass={st.pass} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs text-slate-500">Resolución Crítica (Rs)</div>
-                  <div className="text-xl font-mono font-extrabold text-sky-700 mt-1">
-                    {Number(specificityData.criticalResolution).toFixed(2)}
-                  </div>
-                  <div className="text-[11px] text-slate-500">Mínimo: ≥ {currentFramework.minResolution.toFixed(1)}</div>
-                </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs text-slate-500">Efecto Matriz (Δ Pendiente)</div>
-                  <div className="text-xl font-mono font-extrabold text-slate-900 mt-1">
-                    {specificityCalc.matrixSlopeDiff.toFixed(2)}%
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Límite: ≤ {frameworkKey === 'EURACHEM' ? '3.0%' : '5.0%'}
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-xs text-slate-500">Pureza del Pico / Señal</div>
-                  <div className="text-base font-extrabold mt-1.5">
-                    <ComplianceBadge pass={specificityCalc.peakPure} labelPass="PURO" labelFail="COELUCIÓN" />
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           )}
 
@@ -3249,6 +3460,16 @@ export default function App() {
 
                 {/* Pie de Firma GxP */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-200 text-xs">
+                  <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-300">
+                    <div className="text-[10px] font-bold uppercase text-blue-800">Analitos Registrados en el Estudio ({analytes.length}/10)</div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {analytes.map((a, i) => (
+                        <span key={a.id} className="px-2 py-0.5 rounded bg-slate-950 text-amber-300 font-mono text-[11px]">
+                          #{i + 1} {a.name} ({a.conc} {a.unit})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                   <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="text-[10px] font-bold uppercase text-slate-400">Elaborado y Evaluado Por</div>
                     <div className="font-bold text-slate-900 mt-1">{analystProfile.fullName}</div>
@@ -3257,7 +3478,7 @@ export default function App() {
                     </div>
                     <div className="text-slate-500 mt-1">{analystProfile.department}</div>
                   </div>
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2">
                     <div className="text-[10px] font-bold uppercase text-slate-400">Trazabilidad Electrónica</div>
                     <div className="font-mono text-slate-800 mt-1">Fecha Emisión: {new Date().toLocaleString('es-CO')}</div>
                     <div className="text-slate-600 mt-0.5">Marco Regulatorio: {currentFramework.title}</div>
